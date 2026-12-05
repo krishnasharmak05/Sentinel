@@ -45,6 +45,7 @@ from sentinel.services.decisions import load_decision
 from sentinel.services.semantic import (
     SemanticAnalyzer,
     findings_from_semantic_response,
+    suppress_deterministic_duplicates,
 )
 from sentinel.settings import Settings
 from sentinel.state.reducer import reduce_conversation
@@ -258,6 +259,10 @@ class VerificationService:
                                     conversation_id=conversation_id,
                                     events=events,
                                 )
+                            )
+                            semantic_findings = suppress_deterministic_duplicates(
+                                semantic_findings,
+                                findings,
                             )
                     if semantic_error is not None:
                         errors = errors + (f"semantic: {semantic_error}",)

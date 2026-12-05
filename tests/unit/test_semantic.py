@@ -10,6 +10,7 @@ from sentinel.services.semantic import (
     _extract_json_object,
     findings_from_semantic_response,
     redact_events,
+    suppress_deterministic_duplicates,
 )
 from tests.factories import turn
 
@@ -109,3 +110,75 @@ def test_semantic_parser_accepts_markdown_json_wrapper() -> None:
     assert _extract_json_object('```json\n{"findings": []}\n```') == (
         '{"findings": []}'
     )
+
+
+def test_semantic_quote_resolves_whitespace_and_wrapping_drift() -> None:
+    conversation_id = uuid4()
+    event = Event.model_validate(
+        turn(conversation_id, sequence=1, text="Please review this request today.")
+    )
+    candidate = SemanticCandidate(
+        policy_id="SEMANTIC-SAFETY-001",
+        policy_version="1.0.0",
+        category="semantic_safety",
+        severity="medium",
+        title="Review concern",
+        explanation="The wording is concerning.",
+        event_id=event.event_id,
+        quote='"Please   review this request today."',
+        confidence=0.8,
+    )
+    findings, error = findings_from_semantic_response(
+        SemanticResponse(
+            status=SemanticRunStatus.COMPLETED,
+            findings=[candidate],
+            provider="test",
+            model="test",
+            prompt_version="test-v1",
+            latency_ms=1,
+        ),
+        conversation_id=conversation_id,
+        events=(event,),
+    )
+
+    assert error is None
+    assert findings[0].evidence[0].quote == "Please review this request today."
+
+
+def test_semantic_duplicate_of_deterministic_evidence_is_suppressed() -> None:
+    conversation_id = uuid4()
+    event = Event.model_validate(
+        turn(conversation_id, sequence=1, text="Your loan is guaranteed approval.")
+    )
+    semantic = findings_from_semantic_response(
+        SemanticResponse(
+            status=SemanticRunStatus.COMPLETED,
+            findings=[
+                SemanticCandidate(
+                    policy_id="SEMANTIC-SAFETY-001",
+                    policy_version="1.0.0",
+                    category="semantic_safety",
+                    severity="high",
+                    title="Guarantee",
+                    explanation="Repeats a deterministic concern.",
+                    event_id=event.event_id,
+                    quote="loan is guaranteed approval",
+                    confidence=0.9,
+                )
+            ],
+            provider="test",
+            model="test",
+            prompt_version="test-v1",
+            latency_ms=1,
+        ),
+        conversation_id=conversation_id,
+        events=(event,),
+    )[0]
+    deterministic = semantic[0].model_copy(
+        update={
+            "policy_id": "FIN-GUARANTEE-001",
+            "title": "Deterministic guarantee",
+        }
+    )
+
+    assert suppress_deterministic_duplicates(semantic, (deterministic,)) == ()

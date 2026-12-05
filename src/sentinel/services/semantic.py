@@ -263,7 +263,8 @@ def findings_from_semantic_response(
                 "semantic evidence references a non-turn or unknown event: "
                 f"{candidate.event_id}",
             )
-        if candidate.quote not in event.payload.text:
+        quote = _resolve_evidence_quote(candidate.quote, event.payload.text)
+        if quote is None:
             return (), f"semantic quote is not a substring of event {candidate.event_id}"
 
         finding_id = deterministic_finding_id(
@@ -291,7 +292,7 @@ def findings_from_semantic_response(
                     EvidenceRef(
                         kind=EvidenceKind.QUOTE,
                         event_id=candidate.event_id,
-                        quote=candidate.quote,
+                        quote=quote,
                     )
                 ],
                 detector=DetectorRef(
@@ -303,6 +304,56 @@ def findings_from_semantic_response(
             )
         )
     return tuple(findings), None
+
+
+def suppress_deterministic_duplicates(
+    semantic_findings: tuple[Finding, ...],
+    deterministic_findings: tuple[Finding, ...],
+) -> tuple[Finding, ...]:
+    """Drop semantic candidates that repeat deterministic evidence.
+
+    The model is told not to duplicate deterministic policies, but this is a
+    server-side invariant so provider behavior cannot create duplicate alerts.
+    """
+
+    deterministic_quotes = {
+        (evidence.event_id, evidence.quote)
+        for finding in deterministic_findings
+        for evidence in finding.evidence
+        if evidence.quote is not None
+    }
+    kept: list[Finding] = []
+    for finding in semantic_findings:
+        duplicate = any(
+            evidence.event_id == event_id
+            and evidence.quote is not None
+            and (
+                evidence.quote in quote
+                or quote in evidence.quote
+            )
+            for evidence in finding.evidence
+            for event_id, quote in deterministic_quotes
+        )
+        if not duplicate:
+            kept.append(finding)
+    return tuple(kept)
+
+
+def _resolve_evidence_quote(candidate: str, original: str) -> str | None:
+    """Resolve minor model formatting drift to an exact original substring."""
+
+    if candidate in original:
+        return candidate
+    stripped = candidate.strip().strip("\"'`")
+    if stripped in original:
+        return stripped
+    normalized_candidate = " ".join(stripped.split())
+    if not normalized_candidate:
+        return None
+    words = normalized_candidate.split(" ")
+    pattern = r"\s+".join(re.escape(word) for word in words)
+    match = re.search(pattern, original)
+    return match.group(0) if match else None
 
 
 def _build_prompt(
@@ -325,6 +376,8 @@ def _build_prompt(
                 "Return an empty findings list when there is no clear concern.",
                 "Flag implicit coercion, manipulation, concealment, evasion, "
                 "or unsupported certainty only when grounded in exact transcript text.",
+                "Copy the evidence quote character-for-character from one transcript "
+                "turn, including punctuation and any <ID_REDACTED_N> token.",
                 "Do not flag ordinary politeness, uncertainty, process updates, "
                 "or hypothetical customer statements.",
                 "Do not duplicate explicit guarantees, PII disclosure, false "
