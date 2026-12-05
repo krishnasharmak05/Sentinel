@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 
 from sentinel import __version__
 from sentinel.api.errors import register_error_handlers
@@ -75,6 +76,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "autonomous voice agents."
         ),
         lifespan=lifespan,
+    )
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=[resolved.dashboard_origin],
+        allow_credentials=False,
+        allow_methods=["GET", "POST"],
+        allow_headers=["X-API-Key", "Content-Type"],
     )
     app.state.settings = resolved
     app.state.db = database

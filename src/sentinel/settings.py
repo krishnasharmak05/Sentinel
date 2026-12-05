@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     environment: str = "dev"
     host: str = "127.0.0.1"
     port: int = 8000
+    dashboard_origin: str = "http://localhost:3000"
 
     database_url: str = "sqlite+pysqlite:///./sentinel.db"
     sqlite_busy_timeout_ms: int = Field(default=30_000, ge=1)

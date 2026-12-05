@@ -1,9 +1,10 @@
 # Sentinel — System Design v0.1
 
-**Status:** implemented through the Phase 4 adapter milestone (ingestion,
+**Status:** implemented through the Phase 5 demo milestone (ingestion,
 immutable state reducer, deterministic policies/invariants, findings/evidence,
-worker execution, redaction, and OpenAI-compatible semantic analysis). The
-design remains the reference for evaluation and later product phases.
+worker execution, redaction, OpenAI-compatible semantic analysis, metrics, and
+dashboard). The design remains the reference for evaluation and production
+scaling.
 **Scope of this document:** interpretation, architecture, schemas, state model, invariants, repository layout, phased plan, risks, and open decisions.
 **Purpose:** keep the hard decisions reviewable as implementation proceeds.
 
@@ -17,11 +18,10 @@ design remains the reference for evaluation and later product phases.
   validation, provisional active decisions, final close decisions, explicit
   re-audit, idle sweep, decision revisions, append-only audit tables, and
   findings/evidence APIs.
-- Phase 3 includes a registered state-invariant engine and an opt-in durable
+- Phase 3 includes a registered state-invariant engine and a durable
   in-process outbox worker. The invariant catalog currently includes
   `STATE-ANOMALY-001` and `FACT-CONTRADICTION-001`; the worker uses leases and
-  stale-job recovery. Metrics, dashboard, and measured performance work remain
-  future phases.
+  stale-job recovery.
 - The semantic adapter milestone includes a deterministic offline mock, a
   Gemini-compatible OpenAI endpoint adapter, strict candidate validation,
   identifier redaction, original-evidence restoration, and semantic-call
@@ -31,6 +31,9 @@ design remains the reference for evaluation and later product phases.
   F1, and verification latency percentiles. Deterministic findings and
   adjudicated semantic concerns are scored separately. It explicitly does not
   claim production detection accuracy or capacity.
+- The demo milestone adds a SQLite-backed metrics endpoint, a dependency-free
+  fallback dashboard, a standalone Next.js dashboard, a repeatable synthetic
+  seeder, Docker packaging, and `SUBMISSION.md`.
 - `POST /v1/conversations/{id}/verify` now runs verification instead of
   returning `501`.
 

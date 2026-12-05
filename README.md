@@ -7,13 +7,13 @@ auditing framework that ingests typed conversation events, reconstructs what
 happened, evaluates versioned policies and conversation invariants, and records
 explainable, reproducible decisions.
 
-> **Status: Phase 2.** The event contract, SQLite persistence, idempotent
-> ingestion, ordering projection, immutable state reducer, versioned
-> deterministic policies, findings/evidence persistence, and decision
-> aggregation are implemented. Active conversations receive provisional
-> `REVIEW` decisions; a final decision requires a closed, complete stream.
-> Explicit re-audits of closed conversations create final revisions. The
-> semantic analyzer and dashboard are not implemented yet.
+> **Status: implemented through the demo and dashboard milestone.** The event
+> contract, SQLite persistence, idempotent ingestion, ordering projection,
+> immutable state reducer, versioned deterministic policies, invariants,
+> semantic adapter, durable worker, evaluation harness, metrics API, and
+> Next.js review dashboard are implemented. Active conversations receive
+> provisional `REVIEW` decisions; a final decision requires a closed, complete
+> stream.
 
 Full design: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md)
 AI assistance and corrections log: [`docs/AI_ASSISTANCE_LOG.md`](docs/AI_ASSISTANCE_LOG.md)
@@ -48,6 +48,24 @@ verification latency percentiles. Its results are not production claims.
 The seeder loads the same synthetic conversations into the configured SQLite
 database and is safe to rerun. Run the API separately so its outbox worker can
 process the seeded conversations.
+
+Containerized API demo:
+
+```bash
+docker build -t sentinel .
+docker run --rm -p 8000:8000 sentinel
+```
+
+Run the Next.js dashboard separately:
+
+```bash
+cd dashboard
+npm install
+npm run dev
+```
+
+Set `NEXT_PUBLIC_SENTINEL_API_URL` when the API is not at
+`http://127.0.0.1:8000`.
 
 ## What is implemented
 
@@ -150,6 +168,7 @@ Copy `.env.example` to `.env` or set environment variables directly.
 | `SENTINEL_DATABASE_URL` | `sqlite+pysqlite:///./sentinel.db` | SQLAlchemy database URL |
 | `SENTINEL_API_KEY` | unset | If set, require `X-API-Key` on `/v1` routes |
 | `SENTINEL_HOST` / `SENTINEL_PORT` | `127.0.0.1` / `8000` | Uvicorn bind address |
+| `SENTINEL_DASHBOARD_ORIGIN` | `http://localhost:3000` | Allowed Next.js dashboard origin |
 | `SENTINEL_POLICY_BUNDLE_PATH` | `config/policies/bundle.yaml` | Pinned policy bundle |
 | `SENTINEL_VERIFICATION_ON_INGEST` | `false` | Verify synchronously after each accepted event |
 | `SENTINEL_VERIFICATION_WORKER_ENABLED` | `true` | Run the durable outbox worker |
