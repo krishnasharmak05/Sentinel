@@ -38,12 +38,16 @@ uv run ruff check .
 uv run mypy src
 uv run scripts/smoke_server.py
 uv run scripts/evaluate_synthetic.py
+uv run scripts/seed_demo.py
 ```
 
 The smoke script starts a real Uvicorn server on port `8765`, calls
 `/healthz` and `/readyz`, and removes its temporary database.
 The evaluation script reports fixture-level detection precision/recall/F1 and
 verification latency percentiles. Its results are not production claims.
+The seeder loads the same synthetic conversations into the configured SQLite
+database and is safe to rerun. Run the API separately so its outbox worker can
+process the seeded conversations.
 
 ## What is implemented
 
@@ -157,6 +161,8 @@ Copy `.env.example` to `.env` or set environment variables directly.
 | `LLM_API_KEY` | unset | Gemini API key for semantic analysis |
 | `SENTINEL_SEMANTIC_ENABLED` | `false` | Enable semantic analysis |
 | `SENTINEL_LLM_MODEL` | `gemini-2.5-flash` | OpenAI-compatible model name |
+| `SENTINEL_LLM_BASE_URL` | Gemini OpenAI-compatible endpoint | Provider endpoint |
+| `SENTINEL_LLM_MAX_TOKENS` | `512` | Maximum semantic response tokens |
 
 Dependencies are pinned exactly in `pyproject.toml` and resolved in `uv.lock`.
 
@@ -170,14 +176,12 @@ Dependencies are pinned exactly in `pyproject.toml` and resolved in `uv.lock`.
   are an early-warning view, not a final safety conclusion.
 - Idle timeout means "no close evidence arrived". It does not prove the
   conversation ended or that it was safe.
-- SQLite is single-node and uses synchronous in-process verification.
-- An opt-in in-process outbox worker is available with leases and stale-job
-  recovery. Set `SENTINEL_VERIFICATION_ON_INGEST=false` and
-  `SENTINEL_VERIFICATION_WORKER_ENABLED=true` to use it. PostgreSQL migration
-  and a separate worker process remain architectural paths, not demonstrated
-  capabilities.
-- No performance or detection-accuracy numbers are claimed. Benchmarks and
-  synthetic evaluation data arrive in later phases.
+- SQLite is single-node and uses an in-process outbox worker; a separate
+  worker process and PostgreSQL remain out of scope.
+- The dashboard and metrics are operational review aids, not a production
+  observability backend.
+- Synthetic evaluation results are fixture evidence only. The local-model run
+  demonstrated high inference latency and should not be treated as capacity.
 - All tests and examples use synthetic data. Do not submit real customer data
   or credentials.
 
