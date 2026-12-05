@@ -136,6 +136,7 @@ All `/v1` endpoints require `X-API-Key` only when `SENTINEL_API_KEY` is set.
 | `POST` | `/v1/verification/idle-sweep` | Verify conversations past the idle timeout |
 | `GET` | `/v1/policies` | Loaded policy catalog |
 | `GET` | `/v1/policies/{policy_id}/versions` | Policy versions in the loaded bundle |
+| `GET` | `/v1/metrics/summary` | Operational, queue, finding, and latency metrics |
 | `GET` | `/healthz` | Liveness |
 | `GET` | `/readyz` | Database readiness |
 
