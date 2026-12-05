@@ -333,6 +333,26 @@ def test_policy_catalog_is_exposed(client: TestClient) -> None:
     assert client.get("/v1/policies/UNKNOWN-001/versions").status_code == 404
 
 
+def test_metrics_summary_and_dashboard_are_available(
+    client: TestClient,
+) -> None:
+    conversation_id = uuid4()
+    _ingest(
+        client,
+        started(conversation_id),
+        turn(conversation_id, sequence=2, text="Have a good day."),
+        ended(conversation_id, sequence=3, final_sequence=3),
+    )
+
+    response = client.get("/v1/metrics/summary")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["conversations"]["total"] == 1
+    assert body["decisions"]["total"] >= 1
+    assert body["verification"]["latency_ms"]["count"] >= 1
+    assert client.get("/dashboard").status_code == 200
+
+
 def test_offline_semantic_analyzer_is_audited_without_network(tmp_path: Path) -> None:
     settings = make_settings(
         tmp_path,

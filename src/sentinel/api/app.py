@@ -12,6 +12,7 @@ from sentinel.api.errors import register_error_handlers
 from sentinel.api.routes import conversations as conversation_routes
 from sentinel.api.routes import decisions as decision_routes
 from sentinel.api.routes import events as event_routes
+from sentinel.api.routes import metrics as metrics_routes
 from sentinel.api.routes import operations
 from sentinel.api.routes import policies as policy_routes
 from sentinel.ingestion.service import IngestionService
@@ -90,6 +91,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(decision_routes.router)
     app.include_router(policy_routes.router)
     app.include_router(operations.router)
+    app.include_router(metrics_routes.router)
+    app.include_router(metrics_routes.protected_router)
 
     return app
 
