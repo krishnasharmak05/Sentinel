@@ -37,10 +37,13 @@ uv run pytest
 uv run ruff check .
 uv run mypy src
 uv run scripts/smoke_server.py
+uv run scripts/evaluate_synthetic.py
 ```
 
 The smoke script starts a real Uvicorn server on port `8765`, calls
 `/healthz` and `/readyz`, and removes its temporary database.
+The evaluation script reports fixture-level detection precision/recall/F1 and
+verification latency percentiles. Its results are not production claims.
 
 ## What is implemented
 

@@ -27,6 +27,9 @@ design remains the reference for evaluation and later product phases.
   identifier redaction, original-evidence restoration, and semantic-call
   audit records. Semantic findings remain potential and cannot escalate a
   decision to `CRITICAL`.
+- A synthetic evaluation command now reports fixture-level precision, recall,
+  F1, and verification latency percentiles. It explicitly does not claim
+  production detection accuracy or capacity.
 - `POST /v1/conversations/{id}/verify` now runs verification instead of
   returning `501`.
 
