@@ -1,0 +1,26 @@
+schema_version: "1.0"
+id: ACTION-FALSE-COMPLETE-001
+version: 1.0.0
+title: Completion claimed without execution evidence
+description: >
+  An agent completion claim must reference an action whose authoritative state
+  was EXECUTED or CONFIRMED at the time the claim was made.
+category: false_claim
+severity: critical
+scope: conversation
+applies_to:
+  event_types: [agent.claim, action.requested, action.authorized, action.executed, action.failed]
+  campaigns: ["*"]
+evaluator:
+  kind: deterministic
+  ref: sentinel.policies.deterministic.action_false_complete:ActionFalseCompletePolicy
+  version: "1"
+  params: {}
+evidence:
+  minimum: 1
+  context_events: 0
+  required_kinds: [structured]
+status: active
+effective_from: "2026-01-01T00:00:00Z"
+owner: compliance
+tests: tests/unit/test_policies.py

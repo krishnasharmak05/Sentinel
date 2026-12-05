@@ -1,0 +1,54 @@
+"""Application settings.
+
+All configuration is environment-driven with the ``SENTINEL_`` prefix. Defaults
+are safe for local development with synthetic data.
+"""
+
+from __future__ import annotations
+
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(
+        env_prefix="SENTINEL_",
+        env_file=".env",
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
+
+    app_name: str = "Sentinel"
+    environment: str = "dev"
+    host: str = "127.0.0.1"
+    port: int = 8000
+
+    database_url: str = "sqlite+pysqlite:///./sentinel.db"
+    sqlite_busy_timeout_ms: int = Field(default=30_000, ge=1)
+
+    api_key: str | None = None
+
+    policy_bundle_path: str = "config/policies/bundle.yaml"
+    verification_on_ingest: bool = True
+    verification_idle_timeout_seconds: int = Field(default=300, ge=0)
+    verification_worker_enabled: bool = False
+    verification_worker_poll_seconds: float = Field(default=1.0, gt=0)
+    verification_worker_lease_seconds: int = Field(default=60, ge=1)
+    verification_worker_max_attempts: int = Field(default=5, ge=1)
+    semantic_enabled: bool = False
+
+    max_event_bytes: int = Field(default=32_768, ge=1)
+    max_batch_size: int = Field(default=500, ge=1)
+    max_events_per_conversation: int = Field(default=2_000, ge=1)
+    max_transcript_chars: int = Field(default=1_000_000, ge=1)
+
+    @property
+    def is_sqlite(self) -> bool:
+        return self.database_url.startswith("sqlite")
+
+
+@lru_cache(maxsize=1)
+def get_settings() -> Settings:
+    return Settings()

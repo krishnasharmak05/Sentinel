@@ -1,0 +1,11 @@
+schema_version: "1.0"
+bundle_id: baseline-deterministic-2026-01
+supported_languages:
+  - en
+default_language: en
+policies:
+  - FIN-GUARANTEE-001@1.0.0
+  - PII-DISCLOSE-001@1.0.0
+  - ACTION-FALSE-COMPLETE-001@1.0.0
+  - CONSENT-REQUIRED-001@1.0.0
+  - ACTION-DUPLICATE-001@1.0.0

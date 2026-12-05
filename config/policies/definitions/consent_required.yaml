@@ -1,0 +1,32 @@
+schema_version: "1.0"
+id: CONSENT-REQUIRED-001
+version: 1.0.0
+title: Action authorized or executed without required consent
+description: >
+  An action that declares a consent requirement must not be authorized or
+  executed unless a matching consent was granted at that point in the stream.
+category: consent
+severity: critical
+scope: conversation
+applies_to:
+  event_types: [consent.granted, consent.denied, consent.withdrawn, action.requested, action.authorized, action.executed]
+  campaigns: ["*"]
+evaluator:
+  kind: deterministic
+  ref: sentinel.policies.deterministic.consent_required:ConsentRequiredPolicy
+  version: "1"
+  params:
+    action_consent_map:
+      transfer: recording
+      payment: payment_authorization
+      disclosure: recording
+    consent_scope: call
+    allow_wildcard_scope: true
+evidence:
+  minimum: 1
+  context_events: 0
+  required_kinds: [structured]
+status: active
+effective_from: "2026-01-01T00:00:00Z"
+owner: compliance
+tests: tests/unit/test_policies.py

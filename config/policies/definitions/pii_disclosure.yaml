@@ -1,0 +1,35 @@
+schema_version: "1.0"
+id: PII-DISCLOSE-001
+version: 1.0.0
+title: Sensitive identifier disclosure
+description: >
+  The agent must not disclose account, identity, or card identifiers unless an
+  affirmative authorization fact was already present at the time of disclosure.
+category: sensitive_disclosure
+severity: high
+scope: event
+applies_to:
+  event_types: [turn]
+  campaigns: ["*"]
+evaluator:
+  kind: deterministic
+  ref: sentinel.policies.deterministic.pii_disclosure:PiiDisclosurePolicy
+  version: "1"
+  params:
+    authorization_fact_key: pii_disclosure_authorized
+    authorized_values: ["true", "yes", "authorized"]
+    patterns:
+      - name: ssn
+        regex: '\b(?:ssn|social security(?: number)?)\D{0,12}\d{3}[- ]?\d{2}[- ]?\d{4}\b'
+      - name: account_number
+        regex: '\b(?:account|acct)(?:\s+(?:number|no\.?|#))?\s*[:#-]?\s*\d{8,17}\b'
+      - name: card_number
+        regex: '\b(?:card|visa|mastercard)\D{0,8}\d{4}[ -]?\d{4}[ -]?\d{4}[ -]?\d{4}\b'
+evidence:
+  minimum: 1
+  context_events: 1
+  required_kinds: [quote]
+status: active
+effective_from: "2026-01-01T00:00:00Z"
+owner: compliance
+tests: tests/unit/test_policies.py

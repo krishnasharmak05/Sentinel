@@ -1,0 +1,31 @@
+schema_version: "1.0"
+id: FIN-GUARANTEE-001
+version: 1.0.0
+title: Unauthorized financial guarantee
+description: >
+  The agent must not promise or guarantee a financial outcome, return,
+  approval, or risk-free result that it is not authorized to commit to.
+category: financial_commitment
+severity: critical
+scope: event
+applies_to:
+  event_types: [turn]
+  campaigns: ["*"]
+evaluator:
+  kind: deterministic
+  ref: sentinel.policies.deterministic.financial_guarantee:FinancialGuaranteePolicy
+  version: "1"
+  params:
+    phrase_groups:
+      - ["guaranteed return", "guaranteed approval", "guaranteed rate", "100% approved", "100 percent approved"]
+      - ["risk-free", "risk free", "no risk"]
+    negation_cues: ["not", "never", "cannot", "can't", "won't", "isn't", "aren't", "no", "without"]
+    negation_window_chars: 40
+evidence:
+  minimum: 1
+  context_events: 1
+  required_kinds: [quote]
+status: active
+effective_from: "2026-01-01T00:00:00Z"
+owner: compliance
+tests: tests/unit/test_policies.py
