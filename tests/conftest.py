@@ -21,6 +21,8 @@ def make_settings(tmp_path: Path, **overrides: object) -> Settings:
         "max_batch_size": 10,
         "max_events_per_conversation": 100,
         "max_transcript_chars": 10_000,
+        "verification_on_ingest": True,
+        "verification_worker_enabled": False,
     }
     values.update(overrides)
     return Settings(**values)  # type: ignore[arg-type]

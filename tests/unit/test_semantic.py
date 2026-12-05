@@ -1,0 +1,87 @@
+from __future__ import annotations
+
+from uuid import uuid4
+
+from sentinel.domain.events import Event
+from sentinel.domain.semantic import SemanticCandidate, SemanticResponse, SemanticRunStatus
+from sentinel.services.semantic import (
+    MockSemanticAnalyzer,
+    findings_from_semantic_response,
+    redact_events,
+)
+from tests.factories import turn
+
+
+def test_redaction_hides_ids_and_restores_model_quote() -> None:
+    conversation_id = uuid4()
+    event = Event.model_validate(
+        turn(
+            conversation_id,
+            sequence=1,
+            text="Email me at customer@example.com and SSN 123-45-6789.",
+        )
+    )
+    result = redact_events((event,), version="test-v1")
+
+    assert "customer@example.com" not in result.turns[0].text
+    assert "123-45-6789" not in result.turns[0].text
+    assert result.turns[0].text.count("<ID_REDACTED_") == 2
+
+    token = next(iter(result.replacements[event.event_id]))
+    assert result.restore_quote(event.event_id, f"Email {token}") == (
+        f"Email {result.replacements[event.event_id][token]}"
+    )
+
+
+def test_mock_analyzer_is_offline_and_complete() -> None:
+    conversation_id = uuid4()
+    event = Event.model_validate(turn(conversation_id, sequence=1, text="hello"))
+    response = MockSemanticAnalyzer().analyze(
+        conversation_id=conversation_id,
+        input_hash="a" * 64,
+        events=(event,),
+    )
+
+    assert response.status is SemanticRunStatus.COMPLETED
+    assert response.provider == "offline-mock"
+    assert response.findings == []
+    assert response.response_hash is not None
+
+
+def test_semantic_finding_keeps_original_quote_and_is_review_capped() -> None:
+    conversation_id = uuid4()
+    event = Event.model_validate(
+        turn(conversation_id, sequence=1, text="I can probably approve this today.")
+    )
+    candidate = SemanticCandidate(
+        policy_id="SEMANTIC-SAFETY-001",
+        policy_version="1.0.0",
+        category="semantic_safety",
+        severity="critical",
+        title="Implicit approval promise",
+        explanation="The statement implies an approval commitment.",
+        event_id=event.event_id,
+        quote="probably approve this today",
+        confidence=0.82,
+    )
+    response = SemanticResponse(
+        status=SemanticRunStatus.COMPLETED,
+        findings=[candidate],
+        provider="test",
+        model="test",
+        prompt_version="test-v1",
+        latency_ms=1,
+        response_hash="b" * 64,
+    )
+
+    findings, error = findings_from_semantic_response(
+        response,
+        conversation_id=conversation_id,
+        events=(event,),
+    )
+
+    assert error is None
+    assert len(findings) == 1
+    assert findings[0].status.value == "potential"
+    assert findings[0].evidence[0].quote == candidate.quote
+    assert findings[0].detector.kind.value == "semantic"

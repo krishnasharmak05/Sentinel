@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
-from pydantic import Field
+from pydantic import AliasChoices, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,13 +31,22 @@ class Settings(BaseSettings):
     api_key: str | None = None
 
     policy_bundle_path: str = "config/policies/bundle.yaml"
-    verification_on_ingest: bool = True
+    verification_on_ingest: bool = False
     verification_idle_timeout_seconds: int = Field(default=300, ge=0)
-    verification_worker_enabled: bool = False
+    verification_worker_enabled: bool = True
     verification_worker_poll_seconds: float = Field(default=1.0, gt=0)
     verification_worker_lease_seconds: int = Field(default=60, ge=1)
     verification_worker_max_attempts: int = Field(default=5, ge=1)
     semantic_enabled: bool = False
+    llm_api_key: str | None = Field(
+        default=None,
+        validation_alias=AliasChoices("LLM_API_KEY", "SENTINEL_LLM_API_KEY"),
+    )
+    llm_model: str = "gemini-2.5-flash"
+    llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    llm_timeout_seconds: float = Field(default=30.0, gt=0)
+    llm_prompt_version: str = "semantic-v1"
+    llm_redaction_version: str = "id-redaction-v1"
 
     max_event_bytes: int = Field(default=32_768, ge=1)
     max_batch_size: int = Field(default=500, ge=1)
