@@ -42,10 +42,11 @@ class Settings(BaseSettings):
         default=None,
         validation_alias=AliasChoices("LLM_API_KEY", "SENTINEL_LLM_API_KEY"),
     )
-    llm_model: str = "gemini-2.5-flash"
+    llm_model: str = "gemini-3.5-flash"
     llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
-    llm_timeout_seconds: float = Field(default=30.0, gt=0)
-    llm_prompt_version: str = "semantic-v1"
+    llm_timeout_seconds: float = Field(default=6000.0, gt=0)
+    llm_max_tokens: int = Field(default=512, ge=1, le=8_192)
+    llm_prompt_version: str = "semantic-v2"
     llm_redaction_version: str = "id-redaction-v1"
 
     max_event_bytes: int = Field(default=32_768, ge=1)

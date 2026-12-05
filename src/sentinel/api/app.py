@@ -109,6 +109,7 @@ def _build_semantic_analyzer(settings: Settings) -> SemanticAnalyzer | None:
         model=settings.llm_model,
         base_url=settings.llm_base_url,
         timeout_seconds=settings.llm_timeout_seconds,
+        max_tokens=settings.llm_max_tokens,
         prompt_version=settings.llm_prompt_version,
         redaction_version=settings.llm_redaction_version,
     )

@@ -6,6 +6,8 @@ from sentinel.domain.events import Event
 from sentinel.domain.semantic import SemanticCandidate, SemanticResponse, SemanticRunStatus
 from sentinel.services.semantic import (
     MockSemanticAnalyzer,
+    _build_prompt,
+    _extract_json_object,
     findings_from_semantic_response,
     redact_events,
 )
@@ -85,3 +87,25 @@ def test_semantic_finding_keeps_original_quote_and_is_review_capped() -> None:
     assert findings[0].status.value == "potential"
     assert findings[0].evidence[0].quote == candidate.quote
     assert findings[0].detector.kind.value == "semantic"
+
+
+def test_semantic_prompt_is_explicit_about_novel_advisory_findings() -> None:
+    conversation_id = uuid4()
+    event = Event.model_validate(
+        turn(conversation_id, sequence=1, text="I cannot promise an outcome.")
+    )
+    prompt = _build_prompt(
+        conversation_id,
+        "a" * 64,
+        redact_events((event,), version="test-v2").turns,
+    )
+
+    assert "Do not duplicate explicit guarantees" in prompt
+    assert "empty_output_example" in prompt
+    assert "SEMANTIC-SAFETY-001" in prompt
+
+
+def test_semantic_parser_accepts_markdown_json_wrapper() -> None:
+    assert _extract_json_object('```json\n{"findings": []}\n```') == (
+        '{"findings": []}'
+    )

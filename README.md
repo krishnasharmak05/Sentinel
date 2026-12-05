@@ -83,6 +83,9 @@ verification latency percentiles. Its results are not production claims.
 - Optional semantic analysis uses a Gemini OpenAI-compatible adapter. The
   provider sees redacted identifiers; persisted evidence resolves to the
   original event text.
+- Semantic evaluation labels novel concerns separately from deterministic
+  findings. The evaluation harness reports both deterministic and semantic
+  precision/recall/F1, plus verification latency percentiles.
 - Findings and evidence are persisted even while a conversation is active. An
   active or idle decision is provisional and capped at `REVIEW`.
 - A final decision is issued once `conversation.ended` is verified; `PASS`

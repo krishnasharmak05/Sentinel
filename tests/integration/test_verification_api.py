@@ -371,6 +371,7 @@ def test_semantic_enabled_without_credentials_is_fail_safe(tmp_path: Path) -> No
     settings = make_settings(
         tmp_path,
         semantic_enabled=True,
+        llm_api_key=None,
         verification_on_ingest=True,
         verification_worker_enabled=False,
     )
