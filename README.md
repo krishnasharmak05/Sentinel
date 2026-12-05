@@ -180,8 +180,8 @@ Dependencies are pinned exactly in `pyproject.toml` and resolved in `uv.lock`.
   worker process and PostgreSQL remain out of scope.
 - The dashboard and metrics are operational review aids, not a production
   observability backend.
-- Synthetic evaluation results are fixture evidence only. The local-model run
-  demonstrated high inference latency and should not be treated as capacity.
+- Synthetic evaluation results are fixture evidence only. Local-model runs are
+  temporary substitutes during Gemini rate limits and are not capacity targets.
 - All tests and examples use synthetic data. Do not submit real customer data
   or credentials.
 
