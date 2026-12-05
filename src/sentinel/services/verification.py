@@ -83,6 +83,64 @@ class VerificationService:
         if trigger is Trigger.IDLE_TIMEOUT:
             self._require_idle(conversation_id_str, now)
 
+        prepared_semantic_response: SemanticResponse | None = None
+        prepared_semantic_input_hash: str | None = None
+        if self.settings.semantic_enabled:
+            with self.database.read() as conn:
+                semantic_conversation = repo.get_conversation(
+                    conn,
+                    conversation_id_str,
+                )
+                semantic_rows = (
+                    repo.list_events(
+                        conn,
+                        conversation_id=conversation_id_str,
+                        limit=self.settings.max_events_per_conversation,
+                        offset=0,
+                    )
+                    if semantic_conversation is not None
+                    else []
+                )
+                if semantic_rows:
+                    semantic_events = _parse_events(semantic_rows)
+                    prepared_semantic_input_hash = compute_input_hash(
+                        (
+                            int(row["sequence"]),
+                            UUID(str(row["event_id"])),
+                            str(row["content_hash"]),
+                        )
+                        for row in semantic_rows
+                    )
+                    semantic_config_hash = compute_config_hash(self._config())
+                    semantic_decision_id = compute_decision_key(
+                        conversation_id=conversation_id,
+                        input_hash=prepared_semantic_input_hash,
+                        bundle_hash=self.bundle.bundle_hash,
+                        config_hash=semantic_config_hash,
+                        trigger=trigger,
+                    )
+                    existing = repo.get_decision(conn, semantic_decision_id)
+                    if existing is not None:
+                        return VerificationResult(
+                            decision=load_decision(conn, semantic_decision_id),
+                            created=False,
+                        )
+                    if self.semantic_analyzer is None:
+                        prepared_semantic_response = SemanticResponse(
+                            status=SemanticRunStatus.FAILED,
+                            provider="unconfigured",
+                            model=self.settings.llm_model,
+                            prompt_version=self.settings.llm_prompt_version,
+                            latency_ms=0,
+                            error="semantic analyzer is not configured",
+                        )
+                    else:
+                        prepared_semantic_response = self.semantic_analyzer.analyze(
+                            conversation_id=conversation_id,
+                            input_hash=prepared_semantic_input_hash,
+                            events=semantic_events,
+                        )
+
         try:
             with self.database.write() as conn:
                 conversation = repo.get_conversation(conn, conversation_id_str)
@@ -176,29 +234,31 @@ class VerificationService:
                 semantic_findings: tuple[Any, ...] = ()
                 semantic_error: str | None = None
                 if self.settings.semantic_enabled:
-                    if self.semantic_analyzer is None:
-                        semantic_error = "semantic analyzer is not configured"
+                    if prepared_semantic_input_hash != input_hash:
+                        semantic_error = (
+                            "input changed during semantic analysis; "
+                            "semantic result was discarded"
+                        )
                         semantic_response = SemanticResponse(
                             status=SemanticRunStatus.FAILED,
-                            provider="unconfigured",
+                            provider="stale-input",
                             model=self.settings.llm_model,
                             prompt_version=self.settings.llm_prompt_version,
                             latency_ms=0,
                             error=semantic_error,
                         )
                     else:
-                        semantic_response = self.semantic_analyzer.analyze(
-                            conversation_id=conversation_id,
-                            input_hash=input_hash,
-                            events=events,
-                        )
-                        semantic_findings, semantic_error = (
-                            findings_from_semantic_response(
-                                semantic_response,
-                                conversation_id=conversation_id,
-                                events=events,
+                        semantic_response = prepared_semantic_response
+                        if semantic_response is None:
+                            semantic_error = "semantic analysis was not prepared"
+                        else:
+                            semantic_findings, semantic_error = (
+                                findings_from_semantic_response(
+                                    semantic_response,
+                                    conversation_id=conversation_id,
+                                    events=events,
+                                )
                             )
-                        )
                     if semantic_error is not None:
                         errors = errors + (f"semantic: {semantic_error}",)
                 findings = findings + semantic_findings
