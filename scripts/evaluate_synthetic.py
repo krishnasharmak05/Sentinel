@@ -30,6 +30,7 @@ def main() -> None:
             database_url=f"sqlite+pysqlite:///{Path(directory) / 'eval.db'}",
             verification_on_ingest=False,
             verification_worker_enabled=False,
+            semantic_enabled=False,
             max_events_per_conversation=100,
         )
         database.initialize()
@@ -76,6 +77,8 @@ def main() -> None:
                     "case": case.name,
                     "expected_decision": case.expected_decision,
                     "actual_decision": decision.decision.value,
+                    "reason_codes": decision.reason_codes,
+                    "coverage": decision.coverage.model_dump(mode="json"),
                     "decision_match": decision.decision.value == case.expected_decision,
                     "expected_findings": sorted(case.expected_findings),
                     "actual_findings": sorted(actual),
