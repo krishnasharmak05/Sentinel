@@ -30,6 +30,7 @@ from .schema import (
     ingest_conflicts,
     policy_bundles,
     policy_versions,
+    semantic_calls,
     verification_jobs,
     verification_runs,
 )
@@ -520,6 +521,10 @@ def insert_verification_run(
             error=error,
         )
     )
+
+
+def insert_semantic_call(conn: Connection, values: Mapping[str, Any]) -> None:
+    conn.execute(insert(semantic_calls).values(**dict(values)))
 
 
 def update_verification_job(

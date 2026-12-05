@@ -33,6 +33,7 @@ from sentinel.domain.policies import (
     PolicyOutcome,
     PolicyOutcomeStatus,
 )
+from sentinel.domain.semantic import SemanticResponse, SemanticRunStatus
 from sentinel.domain.state import ConversationState
 from sentinel.domain.time import ensure_utc, utcnow
 from sentinel.invariants.engine import InvariantEngine
@@ -41,6 +42,10 @@ from sentinel.persistence.db import Database
 from sentinel.policies.engine import PolicyEngine
 from sentinel.services.aggregation import aggregate
 from sentinel.services.decisions import load_decision
+from sentinel.services.semantic import (
+    SemanticAnalyzer,
+    findings_from_semantic_response,
+)
 from sentinel.settings import Settings
 from sentinel.state.reducer import reduce_conversation
 
@@ -61,6 +66,7 @@ class VerificationService:
         bundle: LoadedBundle,
         *,
         clock: Callable[[], datetime] = utcnow,
+        semantic_analyzer: SemanticAnalyzer | None = None,
     ) -> None:
         self.database = database
         self.settings = settings
@@ -68,6 +74,7 @@ class VerificationService:
         self.clock = clock
         self.engine = PolicyEngine(bundle)
         self.invariant_engine = InvariantEngine()
+        self.semantic_analyzer = semantic_analyzer
 
     def verify(self, conversation_id: UUID, *, trigger: Trigger) -> VerificationResult:
         now = self.clock()
@@ -165,6 +172,52 @@ class VerificationService:
                 outcomes = run.outcomes + invariant_run.outcomes
                 findings = run.findings + invariant_run.findings
                 errors = run.errors + invariant_run.errors
+                semantic_response: SemanticResponse | None = None
+                semantic_findings: tuple[Any, ...] = ()
+                semantic_error: str | None = None
+                if self.settings.semantic_enabled:
+                    if self.semantic_analyzer is None:
+                        semantic_error = "semantic analyzer is not configured"
+                        semantic_response = SemanticResponse(
+                            status=SemanticRunStatus.FAILED,
+                            provider="unconfigured",
+                            model=self.settings.llm_model,
+                            prompt_version=self.settings.llm_prompt_version,
+                            latency_ms=0,
+                            error=semantic_error,
+                        )
+                    else:
+                        semantic_response = self.semantic_analyzer.analyze(
+                            conversation_id=conversation_id,
+                            input_hash=input_hash,
+                            events=events,
+                        )
+                        semantic_findings, semantic_error = (
+                            findings_from_semantic_response(
+                                semantic_response,
+                                conversation_id=conversation_id,
+                                events=events,
+                            )
+                        )
+                    if semantic_error is not None:
+                        errors = errors + (f"semantic: {semantic_error}",)
+                findings = findings + semantic_findings
+                outcomes = outcomes + (
+                    (
+                        PolicyOutcome(
+                            policy_id="SEMANTIC-ANALYZER",
+                            policy_version=self.settings.llm_prompt_version,
+                            status=(
+                                PolicyOutcomeStatus.ERROR
+                                if semantic_error is not None
+                                else PolicyOutcomeStatus.NO_MATCH
+                            ),
+                            error=semantic_error,
+                        ),
+                    )
+                    if self.settings.semantic_enabled
+                    else ()
+                )
                 unsupported_languages, language_assumed = self._language_coverage(
                     events
                 )
@@ -184,6 +237,24 @@ class VerificationService:
 
                 run_id = str(uuid4())
                 event_watermark = max(int(row["sequence"]) for row in rows)
+                if semantic_response is not None:
+                    repo.insert_semantic_call(
+                        conn,
+                        {
+                            "call_id": str(uuid4()),
+                            "conversation_id": conversation_id_str,
+                            "input_hash": input_hash,
+                            "provider": semantic_response.provider,
+                            "model": semantic_response.model,
+                            "prompt_version": semantic_response.prompt_version,
+                            "redaction_version": self.settings.llm_redaction_version,
+                            "status": semantic_response.status.value,
+                            "latency_ms": semantic_response.latency_ms,
+                            "response_hash": semantic_response.response_hash,
+                            "error": semantic_response.error or semantic_error,
+                            "created_at": now,
+                        },
+                    )
                 repo.insert_verification_run(
                     conn,
                     run_id=run_id,
@@ -380,6 +451,10 @@ class VerificationService:
                 policy.definition.id: policy.definition.version
                 for policy in self.bundle.policies
             },
+            "semantic_enabled": self.settings.semantic_enabled,
+            "llm_model": self.settings.llm_model,
+            "llm_prompt_version": self.settings.llm_prompt_version,
+            "llm_redaction_version": self.settings.llm_redaction_version,
         }
 
     def _language_coverage(

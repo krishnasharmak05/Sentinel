@@ -54,6 +54,8 @@ The smoke script starts a real Uvicorn server on port `8765`, calls
 - Append-only event storage in SQLite (WAL mode).
 - Conversation ordering projection and read APIs.
 - Durable verification-job rows in the same transaction as each accepted event.
+- Default execution is ingestion-only persistence plus the durable outbox
+  worker; synchronous verification is retained as a test/local override.
 - API-key protection when `SENTINEL_API_KEY` is configured.
 - Stable error envelopes and bounded input sizes.
 
@@ -75,6 +77,9 @@ The smoke script starts a real Uvicorn server on port `8765`, calls
 - Evidence validation: every finding must reference events in the same
   conversation, quote evidence must be a substring of the referenced turn, and
   a broken evaluator becomes a policy error rather than a silent no-match.
+- Optional semantic analysis uses a Gemini OpenAI-compatible adapter. The
+  provider sees redacted identifiers; persisted evidence resolves to the
+  original event text.
 - Findings and evidence are persisted even while a conversation is active. An
   active or idle decision is provisional and capped at `REVIEW`.
 - A final decision is issued once `conversation.ended` is verified; `PASS`
@@ -136,23 +141,25 @@ Copy `.env.example` to `.env` or set environment variables directly.
 | `SENTINEL_API_KEY` | unset | If set, require `X-API-Key` on `/v1` routes |
 | `SENTINEL_HOST` / `SENTINEL_PORT` | `127.0.0.1` / `8000` | Uvicorn bind address |
 | `SENTINEL_POLICY_BUNDLE_PATH` | `config/policies/bundle.yaml` | Pinned policy bundle |
-| `SENTINEL_VERIFICATION_ON_INGEST` | `true` | Verify after each accepted event |
+| `SENTINEL_VERIFICATION_ON_INGEST` | `false` | Verify synchronously after each accepted event |
+| `SENTINEL_VERIFICATION_WORKER_ENABLED` | `true` | Run the durable outbox worker |
 | `SENTINEL_VERIFICATION_IDLE_TIMEOUT_SECONDS` | `300` | Idle sweep threshold |
 | `SENTINEL_MAX_EVENT_BYTES` | `32768` | Canonical event size limit |
 | `SENTINEL_MAX_BATCH_SIZE` | `500` | Maximum items in one batch |
 | `SENTINEL_MAX_EVENTS_PER_CONVERSATION` | `2000` | Maximum sequence / event count |
 | `SENTINEL_MAX_TRANSCRIPT_CHARS` | `1000000` | Per-conversation transcript budget |
+| `LLM_API_KEY` | unset | Gemini API key for semantic analysis |
+| `SENTINEL_SEMANTIC_ENABLED` | `false` | Enable semantic analysis |
+| `SENTINEL_LLM_MODEL` | `gemini-2.5-flash` | OpenAI-compatible model name |
 
 Dependencies are pinned exactly in `pyproject.toml` and resolved in `uv.lock`.
 
-## Deliberate Phase 2 / early Phase 3 limitations
+## Deliberate Phase 3 / early Phase 4 limitations
 
-- The invariant engine is present but its catalog is still small: the current
-  invariant is state-transition anomaly detection. Additional cross-event
-  invariants remain in the next Phase 3 slice.
-- No semantic analyzer or LLM call. The system does not pretend to classify
-  paraphrases or intent; deterministic phrase and regex policies have known
-  false-positive and false-negative risk.
+- The invariant engine is present but its catalog is still small. Additional
+  cross-event invariants remain in the evaluation milestone.
+- Semantic analysis is opt-in and requires a Gemini key; without it, semantic
+  analysis fails safe to `REVIEW`.
 - Active and idle-timeout decisions are provisional and always `REVIEW`. They
   are an early-warning view, not a final safety conclusion.
 - Idle timeout means "no close evidence arrived". It does not prove the

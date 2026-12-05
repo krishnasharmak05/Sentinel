@@ -19,6 +19,11 @@ from sentinel.persistence.db import Database
 from sentinel.policies.bundle import load_bundle
 from sentinel.services.conversations import ConversationService
 from sentinel.services.decisions import DecisionService
+from sentinel.services.semantic import (
+    MockSemanticAnalyzer,
+    OpenAICompatibleSemanticAnalyzer,
+    SemanticAnalyzer,
+)
 from sentinel.services.verification import VerificationService
 from sentinel.settings import Settings
 from sentinel.workers.outbox import VerificationOutboxWorker
@@ -46,7 +51,13 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     conversations = ConversationService(database)
     decisions = DecisionService(database)
     bundle = load_bundle(_resolve_bundle_path(resolved.policy_bundle_path))
-    verification = VerificationService(database, resolved, bundle)
+    semantic_analyzer = _build_semantic_analyzer(resolved)
+    verification = VerificationService(
+        database,
+        resolved,
+        bundle,
+        semantic_analyzer=semantic_analyzer,
+    )
     worker = VerificationOutboxWorker(
         database,
         verification,
@@ -81,6 +92,26 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(operations.router)
 
     return app
+
+
+def _build_semantic_analyzer(settings: Settings) -> SemanticAnalyzer | None:
+    if not settings.semantic_enabled:
+        return None
+    if settings.llm_model == "offline-mock":
+        return MockSemanticAnalyzer(
+            model=settings.llm_model,
+            prompt_version=settings.llm_prompt_version,
+        )
+    if settings.llm_api_key is None:
+        return None
+    return OpenAICompatibleSemanticAnalyzer(
+        api_key=settings.llm_api_key,
+        model=settings.llm_model,
+        base_url=settings.llm_base_url,
+        timeout_seconds=settings.llm_timeout_seconds,
+        prompt_version=settings.llm_prompt_version,
+        redaction_version=settings.llm_redaction_version,
+    )
 
 
 def _resolve_bundle_path(raw: str) -> Path:

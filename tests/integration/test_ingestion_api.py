@@ -386,5 +386,5 @@ def test_schema_migration_is_applied_once(client: TestClient, app: FastAPI) -> N
             row[0] for row in conn.execute(select(schema_migrations.c.version))
         ]
 
-    assert versions == [1, 2, 3]
+    assert versions == [1, 2, 3, 4]
     assert app.state.db.initialize() == []

@@ -157,6 +157,29 @@ verification_runs = Table(
     Index("ix_verification_runs_conversation", "conversation_id", "started_at"),
 )
 
+semantic_calls = Table(
+    "semantic_calls",
+    metadata,
+    Column("call_id", String(36), primary_key=True),
+    Column(
+        "conversation_id",
+        String(36),
+        ForeignKey("conversations.conversation_id", ondelete="RESTRICT"),
+        nullable=False,
+    ),
+    Column("input_hash", String(64), nullable=False),
+    Column("provider", String(128), nullable=False),
+    Column("model", String(256), nullable=False),
+    Column("prompt_version", String(64), nullable=False),
+    Column("redaction_version", String(64), nullable=False),
+    Column("status", String(32), nullable=False),
+    Column("latency_ms", Float, nullable=False),
+    Column("response_hash", String(64), nullable=True),
+    Column("error", Text, nullable=True),
+    Column("created_at", DateTime(timezone=True), nullable=False),
+    Index("ix_semantic_calls_conversation", "conversation_id", "created_at"),
+)
+
 decisions = Table(
     "decisions",
     metadata,

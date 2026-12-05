@@ -145,3 +145,12 @@ This log records AI-assisted work on Sentinel, with particular emphasis on **use
 | AAL-0006 | 2026-12-06 | Phase 2 implementation | Complete |
 | AAL-0007 | 2026-12-06 | Initial invariant engine | Complete |
 | AAL-0008 | 2026-12-06 | Phase 3 worker and invariants | Complete |
+
+## AAL-0009 — Product direction decisions for worker, Gemini, privacy, and evaluation
+
+- **Date:** 2026-12-06
+- **Area:** execution model, semantic provider, privacy, evaluation, roadmap
+- **User decisions:** Use outbox-worker plus ingestion-only persistence; define the invariant catalog ourselves because organizers supplied none; use Gemini through the OpenAI-compatible adapter with `LLM_API_KEY` in `.env`; redact IDs before semantic analysis while retaining original evidence; prioritize detection quality and verification latency; complete semantic analysis and evaluation before the dashboard; use SQLite only for the demo and do not add PostgreSQL.
+- **Resolution:** Defaults now persist events/jobs during ingestion and run verification through the enabled worker. Semantic configuration supports Gemini's OpenAI-compatible endpoint and the offline mock. Semantic candidates are potential findings, redacted input is sent to the provider, and original event-linked evidence remains server-side. Dashboard work remains after semantic/evaluation milestones.
+- **Files changed:** `src/sentinel/settings.py`, `src/sentinel/services/semantic.py`, `src/sentinel/domain/semantic.py`, `src/sentinel/workers/**`, persistence schema/migrations, tests, README, architecture.
+- **Status:** Accepted and implemented for the current milestone.

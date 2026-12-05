@@ -19,6 +19,7 @@ from sentinel.persistence.schema import (
     findings,
     policy_bundles,
     policy_versions,
+    semantic_calls,
 )
 from tests.conftest import make_settings
 from tests.factories import (
@@ -330,6 +331,61 @@ def test_policy_catalog_is_exposed(client: TestClient) -> None:
     assert versions.status_code == 200
     assert len(versions.json()) == 1
     assert client.get("/v1/policies/UNKNOWN-001/versions").status_code == 404
+
+
+def test_offline_semantic_analyzer_is_audited_without_network(tmp_path: Path) -> None:
+    settings = make_settings(
+        tmp_path,
+        semantic_enabled=True,
+        llm_model="offline-mock",
+        verification_on_ingest=True,
+        verification_worker_enabled=False,
+    )
+    app = create_app(settings)
+    conversation_id = uuid4()
+    with TestClient(app) as client:
+        _ingest(
+            client,
+            started(conversation_id),
+            turn(conversation_id, sequence=2, text="Have a good day."),
+            ended(conversation_id, sequence=3, final_sequence=3),
+        )
+
+        decision = _latest(client, conversation_id)
+        assert decision["decision"] == Decision.PASS.value
+        assert decision["coverage"]["required"] == 8
+        assert decision["coverage"]["failed"] == 0
+
+        with app.state.db.read() as conn:
+            calls = conn.execute(
+                select(semantic_calls).where(
+                    semantic_calls.c.conversation_id == str(conversation_id)
+                )
+            ).mappings().all()
+        assert len(calls) == 3
+        assert calls[0]["provider"] == "offline-mock"
+        assert calls[0]["status"] == "completed"
+
+
+def test_semantic_enabled_without_credentials_is_fail_safe(tmp_path: Path) -> None:
+    settings = make_settings(
+        tmp_path,
+        semantic_enabled=True,
+        verification_on_ingest=True,
+        verification_worker_enabled=False,
+    )
+    app = create_app(settings)
+    conversation_id = uuid4()
+    with TestClient(app) as client:
+        _ingest(
+            client,
+            started(conversation_id),
+            ended(conversation_id, sequence=2, final_sequence=2),
+        )
+        decision = _latest(client, conversation_id)
+        assert decision["decision"] == Decision.REVIEW.value
+        assert "POLICY_ERROR" in decision["reason_codes"]
+        assert decision["coverage"]["failed"] == 1
 
 
 def test_bundle_and_policy_versions_are_persisted(

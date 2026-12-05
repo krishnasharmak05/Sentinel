@@ -23,6 +23,7 @@ _APPEND_ONLY_TABLES = (
     "policy_bundles",
     "policy_versions",
     "verification_runs",
+    "semantic_calls",
     "decisions",
     "findings",
     "finding_evidence",
@@ -77,10 +78,26 @@ def _migration_003_outbox_leases(conn: Connection) -> None:
         )
 
 
+def _migration_004_semantic_calls(conn: Connection) -> None:
+    metadata.create_all(conn, checkfirst=True)
+    if conn.dialect.name == "sqlite":
+        conn.exec_driver_sql(
+            "CREATE TRIGGER IF NOT EXISTS semantic_calls_no_update "
+            "BEFORE UPDATE ON semantic_calls "
+            "BEGIN SELECT RAISE(ABORT, 'semantic_calls is append-only'); END"
+        )
+        conn.exec_driver_sql(
+            "CREATE TRIGGER IF NOT EXISTS semantic_calls_no_delete "
+            "BEFORE DELETE ON semantic_calls "
+            "BEGIN SELECT RAISE(ABORT, 'semantic_calls is append-only'); END"
+        )
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     (1, "initial schema", _migration_001_initial_schema),
     (2, "phase 2 audit tables, bundle pin, append-only triggers", _migration_002_phase2_audit),
     (3, "verification outbox leases", _migration_003_outbox_leases),
+    (4, "semantic call audit records", _migration_004_semantic_calls),
 )
 
 

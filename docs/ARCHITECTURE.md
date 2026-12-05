@@ -1,12 +1,13 @@
 # Sentinel — System Design v0.1
 
-**Status:** implemented through Phase 2 (ingestion, immutable state reducer,
-deterministic policy bundles, findings/evidence persistence, and decision
-aggregation). The design remains the reference for later phases.
+**Status:** implemented through the Phase 4 adapter milestone (ingestion,
+immutable state reducer, deterministic policies/invariants, findings/evidence,
+worker execution, redaction, and OpenAI-compatible semantic analysis). The
+design remains the reference for evaluation and later product phases.
 **Scope of this document:** interpretation, architecture, schemas, state model, invariants, repository layout, phased plan, risks, and open decisions.
 **Purpose:** keep the hard decisions reviewable as implementation proceeds.
 
-### Implementation status (Phase 2)
+### Implementation status (through Phase 4 adapter milestone)
 
 - Phase 1 is implemented: strict event contract, SQLite WAL persistence,
   versioned migrations, idempotent ingestion, ordering projection, and read
@@ -21,6 +22,11 @@ aggregation). The design remains the reference for later phases.
   `STATE-ANOMALY-001` and `FACT-CONTRADICTION-001`; the worker uses leases and
   stale-job recovery. Metrics, dashboard, and measured performance work remain
   future phases.
+- The semantic adapter milestone includes a deterministic offline mock, a
+  Gemini-compatible OpenAI endpoint adapter, strict candidate validation,
+  identifier redaction, original-evidence restoration, and semantic-call
+  audit records. Semantic findings remain potential and cannot escalate a
+  decision to `CRITICAL`.
 - `POST /v1/conversations/{id}/verify` now runs verification instead of
   returning `501`.
 
