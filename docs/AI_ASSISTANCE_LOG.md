@@ -126,7 +126,7 @@ This log records AI-assisted work on Sentinel, with particular emphasis on **use
 - **Date:** 2026-12-06
 - **Area:** invariants, outbox processing, readiness
 - **AI contribution:** Added `FACT-CONTRADICTION-001` for point-in-time authoritative-fact and earlier-claim conflicts, migration 3 lease columns, a coalesced verification outbox worker, stale lease recovery, configurable retry limits, and worker-aware readiness.
-- **Operational choice:** Synchronous verification remains the default for the existing demo and tests. The worker is opt-in via `SENTINEL_VERIFICATION_ON_INGEST=false` and `SENTINEL_VERIFICATION_WORKER_ENABLED=true`, avoiding duplicate analysis while preserving the durable job path.
+- **Operational choice at that milestone:** The worker was initially opt-in while tests retained synchronous verification. AAL-0009 later changed the product default to ingestion-only persistence plus the enabled worker.
 - **Files changed:** `src/sentinel/invariants/**`, `src/sentinel/workers/**`, `src/sentinel/persistence/{schema,migrations,repositories}.py`, `src/sentinel/settings.py`, `src/sentinel/api/**`, tests, README, architecture.
 - **Tests / checks:** `uv run pytest` — 74 passed; `uv run ruff check .` — passed; `uv run mypy src` — clean; real-server smoke test passed.
 - **Status:** Phase 3 core slice complete; metrics and broader benchmark work remain.
@@ -145,6 +145,8 @@ This log records AI-assisted work on Sentinel, with particular emphasis on **use
 | AAL-0006 | 2026-12-06 | Phase 2 implementation | Complete |
 | AAL-0007 | 2026-12-06 | Initial invariant engine | Complete |
 | AAL-0008 | 2026-12-06 | Phase 3 worker and invariants | Complete |
+| AAL-0009 | 2026-12-06 | Worker/Gemini/privacy/evaluation decisions | Complete |
+| AAL-0010 | 2026-12-06 | Semantic write-lock correction | Complete |
 
 ## AAL-0009 — Product direction decisions for worker, Gemini, privacy, and evaluation
 
@@ -154,3 +156,12 @@ This log records AI-assisted work on Sentinel, with particular emphasis on **use
 - **Resolution:** Defaults now persist events/jobs during ingestion and run verification through the enabled worker. Semantic configuration supports Gemini's OpenAI-compatible endpoint and the offline mock. Semantic candidates are potential findings, redacted input is sent to the provider, and original event-linked evidence remains server-side. Dashboard work remains after semantic/evaluation milestones.
 - **Files changed:** `src/sentinel/settings.py`, `src/sentinel/services/semantic.py`, `src/sentinel/domain/semantic.py`, `src/sentinel/workers/**`, persistence schema/migrations, tests, README, architecture.
 - **Status:** Accepted and implemented for the current milestone.
+
+## AAL-0010 — Semantic calls must not hold the SQLite write lock
+
+- **Date:** 2026-12-06
+- **Area:** verification latency and concurrency
+- **AI correction:** The first semantic integration invoked the provider while the verification write transaction was open. That could make Gemini latency block ingestion.
+- **Resolution:** Semantic analysis is prepared from a read snapshot before acquiring the write transaction. The input hash is rechecked before persistence; if events changed during the call, the semantic result is discarded and the run fails safe to `REVIEW`.
+- **Tests / checks:** Full suite — 79 passed; synthetic evaluation and real-server smoke test passed.
+- **Status:** Implemented.
