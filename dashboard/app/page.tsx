@@ -134,7 +134,7 @@ export default function Home() {
                   <tbody>
                     {metrics.decisions.latest.map((row) => (
                       <tr key={`${row.conversation_id}-${row.created_at}`}>
-                        <td><code>{row.conversation_id}</code></td>
+                        <td><a className="conversation-link" href={`/conversations/${row.conversation_id}`}><code>{row.conversation_id}</code></a></td>
                         <td><Status value={row.decision} /></td>
                         <td>{row.finding_count}</td>
                         <td>{new Date(row.created_at).toLocaleString()}</td>

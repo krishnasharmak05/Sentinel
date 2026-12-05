@@ -17,4 +17,4 @@ COPY src ./src
 RUN pip install --no-cache-dir uv==0.13.5 && uv sync --frozen --no-dev
 
 EXPOSE 8000
-CMD ["sh", "-c", "uv run python scripts/seed_demo.py && exec uv run uvicorn sentinel.main:app --host 0.0.0.0 --port 8000"]
+CMD ["sh", "-c", "uv run --no-sync python scripts/seed_demo.py && exec uv run --no-sync uvicorn sentinel.main:app --host 0.0.0.0 --port 8000"]
