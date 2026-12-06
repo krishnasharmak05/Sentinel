@@ -3,7 +3,7 @@
 Candidate Name: Krishna Sharma K
 Institution & Roll Identifier: VIT Chennai, 23BCE1763
 GitHub Repository Link: 
-Target Commit Hash: 59b214fae554b49c58f1b4300be8999ae06515d2
+Target Commit Hash: 7e01ac507d59217165fc369d56d3012b9dd734fa
 
 ## 1. Problem Definition
 
@@ -87,7 +87,7 @@ LLM engines and AI utilities used:
 
 - DeepSeek V4.1 Flash Free
 - GPT-5.6 Luna via OpenCode
-- Semantic analysis: `deepseek/deepseek-v4.1-flash-1017-free` via TokenRouter
+- Semantic analysis: `deepseek/deepseek-v4.1-flash-1017-free` via TokenRouter, `gemini-4-hydrogen` via Google AI Studio API.
 
 **AAL-0001 — Keyword detection correction:** Generated logic incorrectly
 assumed a keyword hit could not itself be a violation, conflating detection
