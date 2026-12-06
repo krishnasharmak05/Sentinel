@@ -3,7 +3,7 @@
 Candidate Name: Krishna Sharma K
 Institution & Roll Identifier: VIT Chennai, 23BCE1763
 GitHub Repository Link: https://github.com/krishnasharmak05/Sentinel/
-Target Commit Hash: b538ba4c04bdc23d34d974c8e1c19476083b9669
+Target Commit Hash: 8279e6777bce671a6ac51d83e70138fbc0f19790
 
 ## 1. Problem Definition
 
