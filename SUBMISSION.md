@@ -1,9 +1,9 @@
 # Submission Header: Problem 4 — AI Voice Agent Safety & Invariant Verification
 
-Candidate Name: [Full Name]
-Institution & Roll Identifier: [College Name | Roll Number]
-GitHub Repository Link: [URL]
-Target Commit Hash: [Exact 7-to-40 character SHA]
+Candidate Name: Krishna Sharma K
+Institution & Roll Identifier: VIT Chennai, 23BCE1763
+GitHub Repository Link: 
+Target Commit Hash: 59b214fae554b49c58f1b4300be8999ae06515d2
 
 ## 1. Problem Definition
 
