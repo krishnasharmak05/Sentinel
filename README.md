@@ -170,7 +170,15 @@ verification job.
 
 ## Configuration
 
-Copy `.env.example` to `.env` or set environment variables directly.
+Before running Sentinel, create `.env` from the provided template and then
+replace any environment-specific values:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+The application reads `.env` at startup. Do not commit `.env`; use
+`.env.example` as the source for its structure and defaults.
 
 | Variable | Default | Meaning |
 |---|---|---|
