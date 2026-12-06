@@ -56,6 +56,14 @@ docker build -t sentinel .
 docker run --rm -p 8000:8000 sentinel
 ```
 
+Or use the assignment-required one-command routine:
+
+```bash
+make run
+```
+
+The evaluation record is in [`docs/EVALUATION.md`](docs/EVALUATION.md).
+
 Run the Next.js dashboard separately:
 
 ```bash
