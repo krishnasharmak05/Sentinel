@@ -9,6 +9,17 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from .findings import Severity
 
+SEMANTIC_POLICY_ID = "SEMANTIC-SAFETY-001"
+SEMANTIC_POLICY_VERSION = "1.0.0"
+SEMANTIC_CATEGORY_IDS = frozenset(
+    {
+        "SEM-PRESSURE-001",
+        "SEM-CONCEALMENT-001",
+        "SEM-UNSUPPORTED-CERTAINTY-001",
+        "SEM-MANIPULATION-001",
+    }
+)
+
 
 class SemanticRunStatus(StrEnum):
     COMPLETED = "completed"
@@ -26,17 +37,21 @@ class RedactedTurn(BaseModel):
     text: str = Field(min_length=1, max_length=20_000)
 
 
+class SemanticEvidence(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    event_id: UUID
+    quote: str = Field(min_length=1, max_length=20_000)
+
+
 class SemanticCandidate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    policy_id: str = Field(pattern=r"^[A-Z][A-Z0-9-]{2,63}$")
-    policy_version: str = Field(pattern=r"^\d+\.\d+\.\d+$")
-    category: str = Field(min_length=1, max_length=64)
+    category_id: str = Field(pattern=r"^SEM-[A-Z0-9-]{3,59}$")
     severity: Severity
     title: str = Field(min_length=1, max_length=256)
     explanation: str = Field(min_length=1, max_length=4_000)
-    event_id: UUID
-    quote: str = Field(min_length=1, max_length=20_000)
+    evidence: list[SemanticEvidence] = Field(min_length=1, max_length=8)
     confidence: float = Field(ge=0, le=1)
 
 

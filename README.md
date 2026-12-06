@@ -191,6 +191,8 @@ Copy `.env.example` to `.env` or set environment variables directly.
 | `SENTINEL_LLM_MODEL` | `gemini-2.5-flash` | OpenAI-compatible model name |
 | `SENTINEL_LLM_BASE_URL` | Gemini OpenAI-compatible endpoint | Provider endpoint |
 | `SENTINEL_LLM_MAX_TOKENS` | `512` | Maximum semantic response tokens |
+| `SENTINEL_MLFLOW_ENABLED` | `false` | Enable optional MLflow semantic-call telemetry |
+| `SENTINEL_MLFLOW_TRACKING_URI` | `file:./mlruns` | MLflow tracking destination |
 
 Dependencies are pinned exactly in `pyproject.toml` and resolved in `uv.lock`.
 
@@ -208,6 +210,9 @@ Dependencies are pinned exactly in `pyproject.toml` and resolved in `uv.lock`.
   worker process and PostgreSQL remain out of scope.
 - The dashboard and metrics are operational review aids, not a production
   observability backend.
+- Optional MLflow telemetry is installed with
+  `pip install -r requirements-observability.txt`. SQLite remains
+  authoritative; MLflow failures never block verification.
 - Synthetic evaluation results are fixture evidence only. Local-model runs are
   temporary substitutes during Gemini rate limits and are not capacity targets.
 - All tests and examples use synthetic data. Do not submit real customer data

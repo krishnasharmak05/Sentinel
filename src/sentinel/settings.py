@@ -49,6 +49,9 @@ class Settings(BaseSettings):
     llm_max_tokens: int = Field(default=512, ge=1, le=8_192)
     llm_prompt_version: str = "semantic-v2"
     llm_redaction_version: str = "id-redaction-v1"
+    mlflow_enabled: bool = False
+    mlflow_tracking_uri: str = "file:./mlruns"
+    mlflow_experiment: str = "sentinel-semantic"
 
     max_event_bytes: int = Field(default=32_768, ge=1)
     max_batch_size: int = Field(default=500, ge=1)

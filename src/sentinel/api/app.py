@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from sentinel.persistence.db import Database
 from sentinel.policies.bundle import load_bundle
 from sentinel.services.conversations import ConversationService
 from sentinel.services.decisions import DecisionService
+from sentinel.services.mlflow_tracking import MlflowSemanticCallTracker
 from sentinel.services.semantic import (
     MockSemanticAnalyzer,
     OpenAICompatibleSemanticAnalyzer,
@@ -29,6 +31,8 @@ from sentinel.services.semantic import (
 from sentinel.services.verification import VerificationService
 from sentinel.settings import Settings
 from sentinel.workers.outbox import VerificationOutboxWorker
+
+logger = logging.getLogger(__name__)
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -123,7 +127,21 @@ def _build_semantic_analyzer(settings: Settings) -> SemanticAnalyzer | None:
         max_tokens=settings.llm_max_tokens,
         prompt_version=settings.llm_prompt_version,
         redaction_version=settings.llm_redaction_version,
+        tracker=_build_mlflow_tracker(settings),
     )
+
+
+def _build_mlflow_tracker(settings: Settings):
+    if not settings.mlflow_enabled:
+        return None
+    try:
+        return MlflowSemanticCallTracker(
+            tracking_uri=settings.mlflow_tracking_uri,
+            experiment=settings.mlflow_experiment,
+        )
+    except Exception:  # noqa: BLE001 - optional telemetry must not block startup
+        logger.exception("MLflow is enabled but unavailable; continuing without telemetry")
+        return None
 
 
 def _resolve_bundle_path(raw: str) -> Path:

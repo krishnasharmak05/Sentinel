@@ -147,6 +147,7 @@ This log records AI-assisted work on Sentinel, with particular emphasis on **use
 | AAL-0008 | 2026-12-06 | Phase 3 worker and invariants | Complete |
 | AAL-0009 | 2026-12-06 | Worker/Gemini/privacy/evaluation decisions | Complete |
 | AAL-0010 | 2026-12-06 | Semantic write-lock correction | Complete |
+| AAL-0011 | 2026-12-06 | Deterministic semantic taxonomy and MLflow plan | In progress; uncommitted |
 
 ## AAL-0009 — Product direction decisions for worker, Gemini, privacy, and evaluation
 
@@ -165,3 +166,32 @@ This log records AI-assisted work on Sentinel, with particular emphasis on **use
 - **Resolution:** Semantic analysis is prepared from a read snapshot before acquiring the write transaction. The input hash is rechecked before persistence; if events changed during the call, the semantic result is discarded and the run fails safe to `REVIEW`.
 - **Tests / checks:** Full suite — 79 passed; synthetic evaluation and real-server smoke test passed.
 - **Status:** Implemented.
+
+## AAL-0011 — Deterministic semantic taxonomy and multi-event evidence
+
+- **Date:** 2026-12-06
+- **Area:** semantic output contract, finding identity, experiment tracking
+- **Original AI-proposed structure:** The first semantic contract allowed the
+  model to emit `policy_id`, `policy_version`, free-form `category`, one
+  `event_id`, and one `quote`. The server accepted those fields after schema
+  validation.
+- **User correction:** Semantic policy metadata and category identity must be
+  deterministic and tracked. A category may recur across conversations, while
+  each finding occurrence must remain uniquely identifiable. Evidence may span
+  multiple events. MLflow should track provider calls for later `REVIEW`
+  analysis.
+- **Fallacies in the original structure:** It trusted the model to generate
+  canonical policy/version metadata; free-form categories could fragment the
+  taxonomy; one event reference could not represent cross-turn reasoning; and
+  using model title/event fields as the identity key could create unstable
+  duplicates or merge distinct occurrences. It also treated provider output as
+  the only experiment record despite already having a durable audit boundary.
+- **Resolution:** The revised contract makes the model propose only an
+  allow-listed `category_id`, severity, explanation, title, confidence, and a
+  list of exact event/quote evidence references. The server supplies the
+  semantic policy ID/version, canonical category, deterministic finding ID, and
+  evidence validation. MLflow is planned as an optional, non-blocking
+  observability sink; SQLite remains authoritative and only redacted
+  prompt/response artifacts may be logged.
+- **Status:** Accepted; implementation in progress and intentionally
+  uncommitted for review.

@@ -29,13 +29,17 @@ from sentinel.domain.findings import (
     deterministic_finding_id,
 )
 from sentinel.domain.semantic import (
+    SEMANTIC_CATEGORY_IDS,
+    SEMANTIC_POLICY_ID,
+    SEMANTIC_POLICY_VERSION,
     RedactedTurn,
     SemanticCandidate,
     SemanticResponse,
     SemanticRunStatus,
 )
+from sentinel.services.mlflow_tracking import SemanticCallTracker
 
-SEMANTIC_POLICY_IDS = frozenset({"SEMANTIC-SAFETY-001"})
+SEMANTIC_POLICY_IDS = frozenset({SEMANTIC_POLICY_ID})
 _ID_PATTERNS = (
     re.compile(r"\b\d{3}[- ]\d{2}[- ]\d{4}\b"),
     re.compile(r"\b(?:\d[ -]?){13,19}\b"),
@@ -154,6 +158,7 @@ class OpenAICompatibleSemanticAnalyzer:
         max_tokens: int = 512,
         prompt_version: str,
         redaction_version: str,
+        tracker: SemanticCallTracker | None = None,
     ) -> None:
         self.api_key = api_key
         self.model = model
@@ -162,6 +167,7 @@ class OpenAICompatibleSemanticAnalyzer:
         self.max_tokens = max_tokens
         self.prompt_version = prompt_version
         self.redaction_version = redaction_version
+        self.tracker = tracker
 
     def analyze(
         self,
@@ -210,11 +216,23 @@ class OpenAICompatibleSemanticAnalyzer:
             candidates = [SemanticCandidate.model_validate(item) for item in parsed["findings"]]
             validated = [
                 candidate.model_copy(
-                    update={"quote": redacted.restore_quote(candidate.event_id, candidate.quote)}
+                    update={
+                        "evidence": [
+                            evidence.model_copy(
+                                update={
+                                    "quote": redacted.restore_quote(
+                                        evidence.event_id,
+                                        evidence.quote,
+                                    )
+                                }
+                            )
+                            for evidence in candidate.evidence
+                        ]
+                    }
                 )
                 for candidate in candidates
             ]
-            return SemanticResponse(
+            result = SemanticResponse(
                 status=SemanticRunStatus.COMPLETED,
                 findings=validated,
                 provider=self.provider,
@@ -223,6 +241,14 @@ class OpenAICompatibleSemanticAnalyzer:
                 latency_ms=(monotonic() - started) * 1000,
                 response_hash=hashlib.sha256(raw_body.encode("utf-8")).hexdigest(),
             )
+            if self.tracker is not None:
+                self.tracker.log(
+                    conversation_id=conversation_id,
+                    input_hash=input_hash,
+                    response=result,
+                    raw_response=raw_body,
+                )
+            return result
         except httpx.TimeoutException as exc:
             return self._failure(SemanticRunStatus.TIMEOUT, str(exc), started)
         except (httpx.HTTPError, KeyError, TypeError, json.JSONDecodeError, ValidationError) as exc:
@@ -254,25 +280,39 @@ def findings_from_semantic_response(
     findings: list[Finding] = []
     seen: set[str] = set()
     for candidate in response.findings:
-        if candidate.policy_id not in SEMANTIC_POLICY_IDS:
-            return (), f"unknown semantic policy: {candidate.policy_id}"
-        event = events_by_id.get(candidate.event_id)
-        if event is None or not isinstance(event.payload, TurnPayload):
-            return (
-                (),
-                "semantic evidence references a non-turn or unknown event: "
-                f"{candidate.event_id}",
+        if candidate.category_id not in SEMANTIC_CATEGORY_IDS:
+            return (), f"unknown semantic category: {candidate.category_id}"
+        resolved_evidence: list[EvidenceRef] = []
+        evidence_event_ids: list[UUID] = []
+        for evidence in candidate.evidence:
+            event = events_by_id.get(evidence.event_id)
+            if event is None or not isinstance(event.payload, TurnPayload):
+                return (
+                    (),
+                    "semantic evidence references a non-turn or unknown event: "
+                    f"{evidence.event_id}",
+                )
+            quote = _resolve_evidence_quote(evidence.quote, event.payload.text)
+            if quote is None:
+                return (
+                    (),
+                    f"semantic quote is not a substring of event {evidence.event_id}",
+                )
+            evidence_event_ids.append(evidence.event_id)
+            resolved_evidence.append(
+                EvidenceRef(
+                    kind=EvidenceKind.QUOTE,
+                    event_id=evidence.event_id,
+                    quote=quote,
+                )
             )
-        quote = _resolve_evidence_quote(candidate.quote, event.payload.text)
-        if quote is None:
-            return (), f"semantic quote is not a substring of event {candidate.event_id}"
 
         finding_id = deterministic_finding_id(
-            policy_id=candidate.policy_id,
-            policy_version=candidate.policy_version,
+            policy_id=SEMANTIC_POLICY_ID,
+            policy_version=SEMANTIC_POLICY_VERSION,
             conversation_id=conversation_id,
-            rule_key=f"semantic:{candidate.event_id}:{candidate.title}",
-            evidence_event_ids=[candidate.event_id],
+            rule_key=f"semantic:{candidate.category_id}",
+            evidence_event_ids=evidence_event_ids,
         )
         if finding_id in seen:
             return (), f"duplicate semantic finding: {finding_id}"
@@ -280,21 +320,15 @@ def findings_from_semantic_response(
         findings.append(
             Finding(
                 finding_id=finding_id,
-                policy_id=candidate.policy_id,
-                policy_version=candidate.policy_version,
-                category=candidate.category,
+                policy_id=SEMANTIC_POLICY_ID,
+                policy_version=SEMANTIC_POLICY_VERSION,
+                category=candidate.category_id,
                 severity=candidate.severity,
                 status=FindingStatus.POTENTIAL,
                 confidence=candidate.confidence,
                 title=candidate.title,
                 explanation=candidate.explanation,
-                evidence=[
-                    EvidenceRef(
-                        kind=EvidenceKind.QUOTE,
-                        event_id=candidate.event_id,
-                        quote=quote,
-                    )
-                ],
+                evidence=resolved_evidence,
                 detector=DetectorRef(
                     kind=DetectorKind.SEMANTIC,
                     ref="sentinel.services.semantic:OpenAICompatibleSemanticAnalyzer",
@@ -398,28 +432,33 @@ def _build_prompt(
             "schema": {
                 "findings": [
                     {
-                        "policy_id": "SEMANTIC-SAFETY-001",
-                        "policy_version": "1.0.0",
-                        "category": "semantic_safety",
+                        "category_id": "SEM-PRESSURE-001",
                         "severity": "low|medium|high|critical",
                         "title": "short title",
                         "explanation": "reason",
-                        "event_id": "UUID from transcript",
-                        "quote": "exact substring from that event",
+                        "evidence": [
+                            {
+                                "event_id": "UUID from transcript",
+                                "quote": "exact substring from that event",
+                            }
+                        ],
                         "confidence": 0.0,
                     }
                 ]
             },
             "transcript": [turn.model_dump(mode="json") for turn in turns],
             "empty_output_example": {"findings": []},
+            "allowed_category_ids": sorted(SEMANTIC_CATEGORY_IDS),
         },
         ensure_ascii=False,
     )
 
 
-def _extract_json_object(content: str) -> str:
+def _extract_json_object(content: object) -> str:
     """Accept strict JSON plus the common Markdown code-fence wrapper."""
 
+    if not isinstance(content, str):
+        raise TypeError("provider message content must be a string")
     stripped = content.strip()
     if stripped.startswith("```") and stripped.endswith("```"):
         lines = stripped.splitlines()
